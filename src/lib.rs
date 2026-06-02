@@ -1,12 +1,25 @@
 #![doc = include_str!(concat!(env!("OUT_DIR"), "/README-rustdocified.md"))]
+#![no_std]
+
+#[doc(hidden)]
+extern crate alloc as core_alloc;
 
 mod limits;
 
-use std::{alloc::Layout, cell::Cell, hint::cold_path, marker::PhantomData, ptr::NonNull};
+use core::{
+    alloc::Layout,
+    array,
+    cell::Cell,
+    hint::cold_path,
+    marker::PhantomData,
+    mem,
+    ptr::{self, NonNull},
+};
+use core_alloc::alloc::{alloc, dealloc};
 
 use crate::limits::SAFE_SIZE;
 
-const HEADER_SIZE: usize = std::mem::size_of::<ChunkHeader>();
+const HEADER_SIZE: usize = mem::size_of::<ChunkHeader>();
 pub const INITIAL_CHUNK_CAPACITY: usize = 256 - HEADER_SIZE;
 const CHUNK_ALIGN: usize = 16;
 
@@ -58,8 +71,8 @@ impl Arena {
         Self {
             top: Cell::new(bottom),
             bottom: Cell::new(bottom),
-            fresh_chunks: Cell::new(std::ptr::null_mut()),
-            _padding: std::ptr::null(),
+            fresh_chunks: Cell::new(ptr::null_mut()),
+            _padding: ptr::null(),
         }
     }
 
@@ -75,14 +88,14 @@ impl Arena {
     /// This can avoid reinforcing the wrong conditional branch
     /// on the first call to `alloc`.
     pub fn with_chunk(default_chunk_size: usize) -> Self {
-        let header = ArenaRef::chunk_new(default_chunk_size, std::ptr::null_mut());
+        let header = ArenaRef::chunk_new(default_chunk_size, ptr::null_mut());
         let bottom = unsafe { header.add(1) as *mut u8 };
         let top = unsafe { bottom.byte_add((*header).capacity) as *mut u8 };
         Self {
             top: Cell::new(top),
             bottom: Cell::new(bottom),
-            fresh_chunks: Cell::new(std::ptr::null_mut()),
-            _padding: std::ptr::null(),
+            fresh_chunks: Cell::new(ptr::null_mut()),
+            _padding: ptr::null(),
         }
     }
 
@@ -293,7 +306,7 @@ impl Arena {
             .set(unsafe { (current.add(1) as *mut u8).byte_add(capacity) });
         // Move used chain to fresh_chunks
         let used_chain = unsafe { (*current).next };
-        unsafe { (*current).next = std::ptr::null_mut() };
+        unsafe { (*current).next = ptr::null_mut() };
         self.fresh_chunks.set(ArenaRef::join_chunk_chains(
             self.fresh_chunks.get(),
             used_chain,
@@ -355,7 +368,7 @@ pub struct ArenaRef<'a> {
 }
 
 const FIRST_HEADER: ChunkHeader = ChunkHeader {
-    next: std::ptr::null::<ChunkHeader>() as *mut ChunkHeader,
+    next: ptr::null::<ChunkHeader>() as *mut ChunkHeader,
     capacity: 0,
 };
 
@@ -423,7 +436,7 @@ impl<'a> ArenaRef<'a> {
             if !take_slow_path {
                 unsafe {
                     let top = top.byte_sub(extra_bytes_needed).byte_sub(layout.size()) as *mut T;
-                    std::ptr::write(top, f());
+                    ptr::write(top, f());
                     self.top.set(top as *mut u8);
                     top
                 }
@@ -441,7 +454,7 @@ impl<'a> ArenaRef<'a> {
                     cold_path();
                     self.alloc_slow_raw::<T>()
                 };
-                std::ptr::write(ptr, f());
+                ptr::write(ptr, f());
                 ptr
             }
         };
@@ -587,7 +600,7 @@ impl<'a> ArenaRef<'a> {
                     top as *mut [T; N]
                 } else {
                     cold_path();
-                    self.alloc_slow_with::<_, [T; N]>(|| std::array::from_fn(f))
+                    self.alloc_slow_with::<_, [T; N]>(|| array::from_fn(f))
                 }
             }
         } else {
@@ -813,7 +826,7 @@ impl<'a> ArenaRef<'a> {
             // creating &mut references that would retag and attach stale
             // borrow tags to the stored pointers.
             let next_header = unsafe { (*header).next };
-            unsafe { std::ptr::write(&raw mut (*header).next, fresh_head) };
+            unsafe { ptr::write(&raw mut (*header).next, fresh_head) };
             fresh_head = header;
             header = next_header;
         }
@@ -909,7 +922,7 @@ impl<'a> ArenaRef<'a> {
         F: FnOnce() -> T,
     {
         let p = self.alloc_slow_raw::<T>();
-        unsafe { std::ptr::write(p, f()) };
+        unsafe { ptr::write(p, f()) };
         p
     }
 
@@ -1052,7 +1065,7 @@ impl<'a> ArenaRef<'a> {
                 );
             }
         };
-        let chunk: *mut ChunkHeader = unsafe { std::alloc::alloc(layout) } as *mut ChunkHeader;
+        let chunk: *mut ChunkHeader = unsafe { alloc(layout) } as *mut ChunkHeader;
         if chunk.is_null() {
             panic!(
                 "OOM: failed to allocate chunk of {} bytes (alignment {})",
@@ -1064,7 +1077,7 @@ impl<'a> ArenaRef<'a> {
             capacity: size,
         };
         unsafe {
-            std::ptr::write(chunk, header);
+            ptr::write(chunk, header);
         }
         chunk
     }
@@ -1104,7 +1117,7 @@ impl<'a> ArenaRef<'a> {
             unsafe {
                 self.fresh_chunks.set((*fresh).next);
                 let layout = Layout::from_size_align_unchecked(capacity + HEADER_SIZE, CHUNK_ALIGN);
-                std::alloc::dealloc(fresh as *mut u8, layout);
+                dealloc(fresh as *mut u8, layout);
             }
         }
 
@@ -1112,7 +1125,7 @@ impl<'a> ArenaRef<'a> {
         let next = self.header();
         // Don't link the FIRST_HEADER sentinel into the chain
         let next = if unsafe { (*next).capacity == 0 } {
-            std::ptr::null_mut()
+            ptr::null_mut()
         } else {
             next
         };
@@ -1135,7 +1148,7 @@ impl<'a> ArenaRef<'a> {
                 let layout = unsafe {
                     Layout::from_size_align_unchecked(capacity + HEADER_SIZE, CHUNK_ALIGN)
                 };
-                unsafe { std::alloc::dealloc(current as *mut u8, layout) };
+                unsafe { dealloc(current as *mut u8, layout) };
             }
             current = prev;
         }
