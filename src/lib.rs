@@ -1,6 +1,15 @@
 #![doc = include_str!(concat!(env!("OUT_DIR"), "/README-rustdocified.md"))]
 #![no_std]
 
+// INVARIANT: `layout.size()` is a multiple of `layout.align()`, in
+// all layouts constructed by this library.
+//
+// All layouts are constructed from `Layout::new::<T>()`, or
+// `Layout::array::<T>(len)`, which upholds this invariant.
+//
+// The Rust language guarantees `size_of::<T>() % align_of::<T>() == 0`
+// for all types (<https://doc.rust-lang.org/reference/type-layout.html>).
+
 #[doc(hidden)]
 extern crate alloc as core_alloc;
 
@@ -290,9 +299,6 @@ impl Arena {
     /// in subsequent allocations.
     /// If you want to actually free those chunks, just recreate the arena.
     pub fn clear(&mut self) {
-        // SAFETY: Arena and ArenaRef have identical #[repr(C)] layouts for
-        // the first three fields (top, bottom, fresh_chunks). clear() only
-        // accesses those fields, never the arena pointer.
         let current = self.header();
         let capacity = unsafe { (*current).capacity };
         // Guard against the FIRST_HEADER sentinel (capacity 0), which
@@ -338,12 +344,7 @@ impl Arena {
     where
         F: for<'scope> FnOnce(&'scope mut ArenaRef<'scope>) -> R,
     {
-        unsafe {
-            // SAFETY: Arena and ArenaRef have identical #[repr(C)] layouts.
-            // The `arena_ptr` field in the reinterpreted ArenaRef is only
-            // accessed in ArenaRef::Drop, which does not run on references.
-            self.as_arena_ref_mut().with_scope_unchecked(f)
-        }
+        unsafe { self.as_arena_ref_mut().with_scope_unchecked(f) }
     }
 }
 
@@ -380,12 +381,12 @@ impl<'a> ArenaRef<'a> {
     // For T: u32, on x86_64, the entire fast path compiles down to:
     // ```asm
     // alloc_u32:
-    //   mov     rcx, qword ptr [rdi]      # rcx = self.top.get() (current bump pointer)
+    //   mov     rcx, qword ptr [rdi]      # rcx = self.top (current bump pointer)
     //   and     rcx, -4                   # Align top down to 4-byte boundary (top & !(align-1))
     //   lea     rax, [rcx - 4]            # rax = aligned_top - sizeof(u32); allocated address
     //   cmp     rax, qword ptr [rdi + 8]  # if new_top < self.bottom.get() (out of room):
     //   jb      ArenaRef::alloc_more      #    take the slow path
-    //   mov     qword ptr [rdi], rax      # self.top.get() = new_top
+    //   mov     qword ptr [rdi], rax      # self.top = new_top
     //   mov     dword ptr [rcx - 4], esi  # write the u32 to allocated slot
     //   ret                               # return the &mut u32 in rax
     // ```
