@@ -7,7 +7,8 @@ scoped stack support.
 
 ## Features
 
-- **Fast allocation**. The fast path is inlined, and contains as little as:
+- **Fast allocations**
+  The fast path is inlined, and contains as little as:
   - Six inlined instructions
   - One conditional branch
 - **Chunk reuse** -- `clear()` resets the arena for reuse without freeing
