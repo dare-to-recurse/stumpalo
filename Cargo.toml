@@ -20,6 +20,9 @@ mimalloc = "0.1"
 trybuild = "1"
 libc = "0.2"
 
+[build-dependencies]
+readme-rustdocifier = "0.1.1"
+
 [features]
 
 [[bench]]

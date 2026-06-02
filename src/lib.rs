@@ -1,12 +1,4 @@
-//! An extremely fast bump allocator which supports scoped stacks, and chunk reuse.
-//!
-//! Is it fast?
-//! Yes. On its own, the fast path can take as few as seven instructions.
-//! If there are multiple allocations, the fast path can take as few as six instructions.
-//!
-//! There are multiple different fast paths, for different scenarios.
-//! If we know the size and alignment of a type at compile-time, we can
-//! avoid various conditional branches and recomputations.
+#![doc = include_str!(concat!(env!("OUT_DIR"), "/README-rustdocified.md"))]
 
 mod limits;
 

@@ -1,22 +1,25 @@
 # stumpalo
 
-<img alt="logo" src="./logo/stumpy.svg" height="100">
+<img alt="logo" src="https://codeberg.org/414owen/stumpalo/raw/main/logo/stumpy.svg" height="100">
 
 A fast, zero-dependency, memory-efficient bump allocator with chunk reuse and
 scoped stack support.
 
 ## Features
 
-- **Fast allocations**
-  The fast path is inlined, and contains as little as:
-  - Six inlined instructions
-  - One conditional branch
-- **Chunk reuse** -- `clear()` resets the arena for reuse without freeing
-  memory; allocated chunks are recycled on subsequent allocations.
-- **Scoped arenas** -- `with_scope()` creates a temporary sub-arena whose
-  allocations are bounded by the closure scope and whose chunks are returned
-  to the parent when the scope exits.
-  This lets you use an arena as a heterogeneous stack allocator.
+#### Fast allocations
+
+The fast path contains as little as six instructions, and one conditional branch
+
+#### Chunk reuse
+
+`.clear()` resets the arena for reuse without freeing memory, allocated chunks are recycled on subsequent allocations.
+
+#### Stack allocation support
+
+`with_scope()` creates a temporary sub-arena whose
+allocations only live as long as the closure.
+This lets you use an arena as a heterogeneous stack allocator.
 
 ## Usage
 
@@ -40,7 +43,7 @@ let nums = arena.alloc_slice_copy(&[1, 2, 3, 4, 5]);
 assert_eq!(nums, &[1, 2, 3, 4, 5]);
 
 // Allocate a fixed-size array with Default
-let arr: &mut [u8; 128] = arena.alloc_sized_slice_fill_default();
+let arr: &mut [u8] = arena.alloc_slice_fill_with(12, |n| n as u8 + 1);
 assert_eq!(arr.len(), 128);
 
 // Allocate a slice of length 12, filled by a function which takes the index
@@ -55,8 +58,6 @@ assert_eq!(s, "hello world");
 ### Scoped arenas
 
 ```rust
-use stumpalo::Arena;
-
 let mut arena = Arena::new();
 
 // This is only necessary if you need to keep references alive from
@@ -86,6 +87,14 @@ let y = arena.alloc(10u32); // reuses the same chunk
 assert_eq!(*y, 10);
 ```
 
+### Specialized allocation methods
+
+If your slice has a length known at compile-time, use `alloc_sized_slice_copy` instead of `alloc_slice_copy`.
+
+If you have a string literal, use `alloc_str_lit` instead of `alloc_str`.
+
+These methods can sometimes use the extra compile-time information to reduce the size of the fast-path.
+
 ## Benchmarks
 
 stumpalo includes a comparison benchmark against [bumpalo](https://crates.io/crates/bumpalo)
@@ -104,6 +113,8 @@ Each cell shows the slowdown relative to the fastest library for that
 operation (1.00x = fastest).
 
 ✅ <1.02x  🟢 <1.10x  🟡 <1.25x  🟠 <1.50x  🔴 <2.00x  🟥 2.00x+
+
+### Results
 
 <details>
 
@@ -218,16 +229,10 @@ clear_and_reuse                  ✅  1.00x    75.1 µs  🟥  3.35x   251.6 µs
 
 </details>
 
-## Testing
+## miri
 
-```bash
-cargo test         # all tests (including UI compile-fail tests)
-cargo test --tests # integration + unit tests only (no UI tests)
-```
-
-### miri
-
-Run the integration test suite under miri to check for undefined behavior:
+This library `unsafe` internally unapologetically, but is miri-clean.
+Run the integration test suite under miri to check for undefined behavior.
 
 ```bash
 cargo +nightly miri test --test integration_test
