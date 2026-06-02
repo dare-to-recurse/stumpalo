@@ -1,5 +1,7 @@
 # stumpalo
 
+<img alt="logo" src="./logo/stumpy.svg" height="100">
+
 A fast, zero-dependency, memory-efficient bump allocator with chunk reuse and
 scoped stack support.
 
