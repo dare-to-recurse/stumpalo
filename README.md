@@ -2,6 +2,11 @@
 
 <img alt="logo" src="https://codeberg.org/414owen/stumpalo/raw/main/logo/stumpy.svg" height="100">
 
+[![repo badge](https://img.shields.io/badge/codeberg-repo-blue?logo=codeberg&logoColor=white)](https://codeberg.org/414owen/stumpalo)
+[![docs badge](https://docs.rs/stumpalo/badge.svg)](https://docs.rs/stumpalo/)
+[![crates.io badge](https://img.shields.io/crates/v/stumpalo.svg)](https://crates.io/crates/stumpalo)
+
+
 A fast, zero-dependency, memory-efficient bump allocator with chunk reuse and
 scoped stack support.
 
