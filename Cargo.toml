@@ -24,7 +24,12 @@ libc = "0.2"
 readme-rustdocifier = "0.1.1"
 
 [features]
+std = []
 
 [[bench]]
 name = "comparison"
 harness = false
+
+[package.metadata.docs.rs]
+all-features = true
+rustdoc-args = ["--cfg", "docsrs"]

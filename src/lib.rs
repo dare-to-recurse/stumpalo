@@ -1,5 +1,5 @@
 #![doc = include_str!(concat!(env!("OUT_DIR"), "/README-rustdocified.md"))]
-#![no_std]
+#![cfg_attr(not(feature = "std"), no_std)]
 
 // INVARIANT: `layout.size()` is a multiple of `layout.align()`, in
 // all layouts constructed by this library.
