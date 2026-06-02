@@ -36,6 +36,7 @@ let y = arena.alloc_with(|| 2 + 12);
 ### Slices and arrays
 
 ```rust
+use stumpalo::Arena;
 let arena = Arena::new();
 
 // Copy a slice in
@@ -43,11 +44,11 @@ let nums = arena.alloc_slice_copy(&[1, 2, 3, 4, 5]);
 assert_eq!(nums, &[1, 2, 3, 4, 5]);
 
 // Allocate a fixed-size array with Default
-let arr: &mut [u8] = arena.alloc_slice_fill_with(12, |n| n as u8 + 1);
-assert_eq!(arr.len(), 128);
+let arr: &mut [u8] = arena.alloc_slice_fill_default(12);
+assert_eq!(arr.len(), 12);
 
 // Allocate a slice of length 12, filled by a function which takes the index
-let arr: &mut [u8; 128] = arena.alloc_slice_fill_with(12, |n| n + 1);
+let arr: &mut [u8] = arena.alloc_slice_fill_with(12, |n| n as u8 + 1);
 assert_eq!(arr[2], 3);
 
 // Allocate a string
@@ -58,6 +59,7 @@ assert_eq!(s, "hello world");
 ### Scoped arenas
 
 ```rust
+use stumpalo::Arena;
 let mut arena = Arena::new();
 
 // This is only necessary if you need to keep references alive from
@@ -66,7 +68,7 @@ let arena = arena.as_arena_ref_mut();
 
 let a = arena.alloc(1u32);
 
-arena.with_scope(|scope: &mut ArenaRef| {
+arena.with_scope(|scope| {
     let temporary = scope.alloc(2u32);
     // temporary lives only for this scope
 });
@@ -79,6 +81,7 @@ assert_eq!(*a, 1);
 ### Clear and reuse
 
 ```rust
+use stumpalo::Arena;
 let mut arena = Arena::new();
 let x = arena.alloc(42u32);
 arena.clear(); // x is now invalid, trying to use it will yield a compile-time error.
@@ -122,7 +125,7 @@ operation (1.00x = fastest).
 
 Benchmark machine: AMD Ryzen 3900x, Arch Linux, kernel 7.0.3-arch1-2
 
-```
+```txt
 Num allocs: 100000
 Warmup: 10
 Samples: 60
