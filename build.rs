@@ -1,6 +1,6 @@
 use std::{env, error::Error, fs, path::PathBuf};
 
-const CRATE_NAME: &str = "your_crate_name_here";
+const CRATE_NAME: &str = "stumpalo";
 
 fn main() -> Result<(), Box<dyn Error>> {
     println!("cargo:rerun-if-changed=README.md");
