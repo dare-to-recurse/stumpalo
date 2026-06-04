@@ -1,6 +1,6 @@
 [package]
 name = "stumpalo"
-version = "0.1.3"
+version = "0.1.4"
 edition = "2024"
 description = "A fast, zero-dependency, memory efficient bump allocator with chunk reuse and scoped stack support"
 documentation = "https://docs.rs/stumpalo/latest/stumpalo/"
