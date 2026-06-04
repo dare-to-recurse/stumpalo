@@ -239,7 +239,7 @@ clear_and_reuse                  ✅  1.00x    75.1 µs  🟥  3.35x   251.6 µs
 
 ## miri
 
-This library `unsafe` internally unapologetically, but is miri-clean.
+This library uses `unsafe` internally unapologetically, but is miri-clean.
 Run the integration test suite under miri to check for undefined behavior.
 
 ```bash
