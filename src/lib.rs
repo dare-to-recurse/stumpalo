@@ -1049,7 +1049,7 @@ impl<'a> ArenaRef<'a> {
 
     // In a fresh chunk, how many extra bytes do we need to allocate
     // as padding?
-    fn extra_fresh_bytes_needed(alignment: usize) -> usize {
+    const fn extra_fresh_bytes_needed(alignment: usize) -> usize {
         let start: usize = if alignment > HEADER_SIZE {
             alignment - HEADER_SIZE
         } else {
