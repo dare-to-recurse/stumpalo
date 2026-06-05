@@ -26,6 +26,14 @@ The fast path contains as little as six instructions, and one conditional branch
 allocations only live as long as the closure.
 This lets you use an arena as a heterogeneous stack allocator.
 
+#### allocator-api2 support
+
+The `allocator-api2` feature lets `&Arena` and `&ArenaRef<'_>` be used as
+`allocator-api2` allocators.
+
+This lets stumpalo back collections from crates that support custom allocators.
+Deallocation is best-effort; use `.clear()` or `with_scope()` for bulk cleanup.
+
 ## Usage
 
 ### Basic allocation

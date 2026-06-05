@@ -49,10 +49,10 @@ fn alloc_bool() {
     let arena = Arena::new();
     let a = arena.alloc(true);
     let b = arena.alloc(false);
-    assert_eq!(*a, true);
-    assert_eq!(*b, false);
+    assert!(*a);
+    assert!(!*b);
     *b = true;
-    assert_eq!(*b, true);
+    assert!(*b);
 }
 
 #[test]
@@ -105,10 +105,10 @@ fn alloc_multiple_independent_mutations() {
 #[test]
 fn alloc_tuple() {
     let arena = Arena::new();
-    let t = arena.alloc((42u16, -7i8, 3.14f32));
+    let t = arena.alloc((42u16, -7i8, std::f32::consts::PI));
     assert_eq!(t.0, 42);
     assert_eq!(t.1, -7);
-    assert!((t.2 - 3.14f32).abs() < f32::EPSILON);
+    assert!((t.2 - std::f32::consts::PI).abs() < f32::EPSILON);
     t.0 = 100;
     t.1 = -100;
     assert_eq!(t.0, 100);
@@ -366,12 +366,12 @@ fn repeated_clear_and_alloc() {
     for cycle in 0..10 {
         // Allocate many values
         for i in 0..600u64 {
-            let x = arena.alloc((i * cycle) as u64);
-            assert_eq!(*x, (i * cycle) as u64);
+            let x = arena.alloc(i * cycle);
+            assert_eq!(*x, i * cycle);
         }
         arena.clear();
         // Every clear resets the arena
-        let _first = arena.alloc((cycle + 1) as u64);
+        let _first = arena.alloc(cycle + 1);
     }
 }
 
@@ -543,7 +543,7 @@ fn fuzz_random_types() {
         match rand(&mut state) % 6 {
             0 => {
                 let x = arena.alloc(rand(&mut state) as u8);
-                ptrs.push(x as *const u8 as *const u8);
+                ptrs.push(x as *const u8);
             }
             1 => {
                 let x = arena.alloc(rand(&mut state) as u16);
@@ -554,7 +554,7 @@ fn fuzz_random_types() {
                 ptrs.push(x as *const u32 as *const u8);
             }
             3 => {
-                let x = arena.alloc(rand(&mut state) as u64);
+                let x = arena.alloc(rand(&mut state));
                 ptrs.push(x as *const u64 as *const u8);
             }
             4 => {
@@ -589,8 +589,9 @@ fn fuzz_with_alignment_sensitive_types() {
     for _ in 0..2000 {
         match rand(&mut state) % 5 {
             0 => {
-                let x = arena.alloc(rand(&mut state) as u8);
-                assert_eq!((x as *const u8 as usize) % 1, 0);
+                let value = rand(&mut state) as u8;
+                let x = arena.alloc(value);
+                assert_eq!(*x, value);
             }
             1 => {
                 let _pad = arena.alloc(rand(&mut state) as u8);
@@ -602,7 +603,7 @@ fn fuzz_with_alignment_sensitive_types() {
                 assert_eq!((x as *const u32 as usize) % 4, 0);
             }
             3 => {
-                let x = arena.alloc(rand(&mut state) as u64);
+                let x = arena.alloc(rand(&mut state));
                 assert_eq!((x as *const u64 as usize) % 8, 0);
             }
             4 => {
@@ -687,12 +688,12 @@ fn alloc_generic_struct() {
 
     let arena = Arena::new();
     let p1 = arena.alloc(Pair(42u32, "hello"));
-    let p2 = arena.alloc(Pair(3.14f64, true));
+    let p2 = arena.alloc(Pair(std::f64::consts::PI, true));
 
     assert_eq!(p1.0, 42);
     assert_eq!(p1.1, "hello");
-    assert_eq!(p2.0, 3.14);
-    assert_eq!(p2.1, true);
+    assert_eq!(p2.0, std::f64::consts::PI);
+    assert!(p2.1);
 }
 
 #[test]
@@ -918,7 +919,7 @@ fn stress_test_mixed_allocation_patterns() {
                     let _ = arena.alloc((rand(&mut state) as u32).wrapping_mul(42));
                 }
                 2 => {
-                    let _ = arena.alloc(rand(&mut state) as u64);
+                    let _ = arena.alloc(rand(&mut state));
                 }
                 3 => {
                     let _ = arena.alloc([rand(&mut state) as u8; 8]);
@@ -991,12 +992,12 @@ fn alloc_fixed_size_array() {
 fn alloc_medium_array() {
     let arena = Arena::new();
     let mut data = [0u8; 256];
-    for i in 0..256 {
-        data[i] = i as u8;
+    for (i, byte) in data.iter_mut().enumerate() {
+        *byte = i as u8;
     }
     let arr = arena.alloc(data);
-    for i in 0..256 {
-        assert_eq!(arr[i], i as u8);
+    for (i, byte) in arr.iter().enumerate() {
+        assert_eq!(*byte, i as u8);
     }
 }
 
@@ -1257,7 +1258,7 @@ fn with_scope_multiple_sequential() {
     // First scope
     arena.with_scope(|scope| {
         let x = scope.alloc(100u32);
-        *x = *x + 1;
+        *x += 1;
         assert_eq!(*x, 101);
     });
 
@@ -1267,7 +1268,7 @@ fn with_scope_multiple_sequential() {
     // Second scope
     arena.with_scope(|scope| {
         let y = scope.alloc(200u32);
-        *y = *y + 2;
+        *y += 2;
         assert_eq!(*y, 202);
     });
 
@@ -1418,10 +1419,10 @@ fn alloc_slice_lit_copy_many() {
 #[test]
 fn alloc_slice_lit_copy_f64() {
     let arena = Arena::new();
-    let slice = arena.alloc_slice_lit_copy(&[1.0f64, 2.5, 3.14]);
+    let slice = arena.alloc_slice_lit_copy(&[1.0f64, 2.5, std::f64::consts::PI]);
     assert!((slice[0] - 1.0).abs() < f64::EPSILON);
     assert!((slice[1] - 2.5).abs() < f64::EPSILON);
-    assert!((slice[2] - 3.14).abs() < f64::EPSILON);
+    assert!((slice[2] - std::f64::consts::PI).abs() < f64::EPSILON);
     slice[1] = 99.9;
     assert!((slice[1] - 99.9).abs() < f64::EPSILON);
 }

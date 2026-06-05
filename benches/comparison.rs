@@ -340,7 +340,7 @@ fn mean_without_outliers(s: &[Duration]) -> Duration {
     if keep == 0 {
         return Duration::ZERO;
     }
-    let sum_ns: u128 = s[..keep].iter().map(|d| d.as_nanos() as u128).sum();
+    let sum_ns: u128 = s[..keep].iter().map(Duration::as_nanos).sum();
     Duration::from_nanos((sum_ns / keep as u128) as u64)
 }
 
@@ -625,9 +625,9 @@ fn measure_blink_alloc_big<const N: usize>() -> Duration {
 fn bench_alloc_struct<const N: usize>(name: &'static str) -> BenchResult {
     BenchResult {
         name,
-        stumpalo: fork_measure(|| measure_stump_alloc_big::<N>()),
-        bumpalo: fork_measure(|| measure_bump_alloc_big::<N>()),
-        blink: fork_measure(|| measure_blink_alloc_big::<N>()),
+        stumpalo: fork_measure(measure_stump_alloc_big::<N>),
+        bumpalo: fork_measure(measure_bump_alloc_big::<N>),
+        blink: fork_measure(measure_blink_alloc_big::<N>),
     }
 }
 
@@ -709,8 +709,8 @@ fn bench_alloc_slice_lit_u8<const N: usize>(
     BenchResult {
         name,
         stumpalo: fork_measure(|| measure_stump_alloc_slice_lit::<N>(data)),
-        bumpalo: fork_measure(|| measure_bump_alloc_slice::<u8, N>()),
-        blink: fork_measure(|| measure_blink_alloc_slice::<u8, N>()),
+        bumpalo: fork_measure(measure_bump_alloc_slice::<u8, N>),
+        blink: fork_measure(measure_blink_alloc_slice::<u8, N>),
     }
 }
 
