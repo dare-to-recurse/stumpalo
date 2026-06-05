@@ -24,4 +24,4 @@ pub(crate) const MAX_USABLE: usize = (1 << 57) - 1;
 // Not a big deal.
 pub(crate) const MAX_USABLE: usize = usize::MAX;
 
-pub(crate) const SAFE_SIZE: usize = usize::MAX - MAX_USABLE;
+pub const SAFE_SIZE: usize = usize::MAX - MAX_USABLE;
