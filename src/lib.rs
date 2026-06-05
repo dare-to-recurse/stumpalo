@@ -968,7 +968,7 @@ impl<'a> ArenaRef<'a> {
                 // Optimal path: subtract alignment + size from top, unified comparison.
                 let top = top - extra_bytes_needed;
                 let top = top - layout.size();
-                bottom > top as usize
+                bottom > top
             } else if max_padding < MIN_TOP {
                 let top = top - extra_bytes_needed;
                 bottom + layout.size() > top as usize
