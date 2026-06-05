@@ -122,7 +122,7 @@ impl Arena {
         // the first three fields (top, bottom, fresh_chunks). The arena
         // field is only accessed in ArenaRef::Drop, which does not run on
         // the returned reference.
-        unsafe { &*(self as *const Arena as *const ArenaRef<'_>) }
+        unsafe { &*(self as *const Self as *const ArenaRef<'_>) }
     }
 
     #[inline(always)]
