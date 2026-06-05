@@ -117,7 +117,7 @@ impl Arena {
     // which does not run on references), so dangling bytes there are harmless.
 
     #[inline(always)]
-    pub fn as_arena_ref(&self) -> &ArenaRef<'_> {
+    pub const fn as_arena_ref(&self) -> &ArenaRef<'_> {
         // SAFETY: Arena and ArenaRef have identical #[repr(C)] layouts for
         // the first three fields (top, bottom, fresh_chunks). The arena
         // field is only accessed in ArenaRef::Drop, which does not run on
