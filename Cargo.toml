@@ -16,6 +16,7 @@ readme = "README.md"
 [dev-dependencies]
 bumpalo = "3"
 blink-alloc = "0.4"
+criterion = { version = "=0.8.2", default-features = false }
 mimalloc = "0.1"
 trybuild = "1"
 libc = "0.2"
@@ -28,6 +29,10 @@ std = []
 
 [[bench]]
 name = "comparison"
+harness = false
+
+[[bench]]
+name = "stumpalo_criterion"
 harness = false
 
 [package.metadata.docs.rs]
