@@ -356,6 +356,7 @@ impl Default for Arena {
 
 /// An arena allocator reference, tied to the lifetime of its parent
 /// [`Arena`] or [`ArenaRef`].
+///
 /// The only time you should need to use this is when using [with_scope](Arena::with_scope).
 /// It provides mostly the same API as `Arena`.
 #[repr(C)]
