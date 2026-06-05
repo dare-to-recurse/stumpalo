@@ -971,7 +971,7 @@ impl<'a> ArenaRef<'a> {
                 bottom > top
             } else if max_padding < MIN_TOP {
                 let top = top - extra_bytes_needed;
-                bottom + layout.size() > top as usize
+                bottom + layout.size() > top
             } else {
                 bottom + layout.size() + extra_bytes_needed > top
             }
