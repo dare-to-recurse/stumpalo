@@ -275,7 +275,7 @@ impl Arena {
 
     /// Counts the size of all chunks in this arena, whether those chunks are
     /// in use or not. Includes chunk metadata.
-    pub fn allocated_bytes_including_metadata(&self) -> usize {
+    pub const fn allocated_bytes_including_metadata(&self) -> usize {
         self.as_arena_ref().allocated_bytes_including_metadata()
     }
 
