@@ -1064,15 +1064,15 @@ impl<'a> ArenaRef<'a> {
     #[inline]
     fn chunk_new(size: usize, next: *mut ChunkHeader) -> *mut ChunkHeader {
         let total = size + HEADER_SIZE;
-        let layout = match Layout::from_size_align(total, CHUNK_ALIGN) {
-            Ok(l) => l,
-            Err(_) => {
+        let layout = Layout::from_size_align(total, CHUNK_ALIGN).map_or_else(
+            |_| {
                 panic!(
                     "OOM: requested chunk size {} too large (exceeds Layout limits)",
                     size,
                 );
-            }
-        };
+            },
+            |l| l,
+        );
         let chunk: *mut ChunkHeader = unsafe { alloc(layout) } as *mut ChunkHeader;
         if chunk.is_null() {
             panic!(
