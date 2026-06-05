@@ -348,6 +348,12 @@ impl Arena {
     }
 }
 
+impl Default for Arena {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 /// An arena allocator reference, tied to the lifetime of its parent
 /// [`Arena`] or [`ArenaRef`].
 /// The only time you should need to use this is when using [with_scope](Arena::with_scope).
