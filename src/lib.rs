@@ -912,7 +912,7 @@ impl<'a> ArenaRef<'a> {
 
     /// Returns whether the fresh-chunks list is non-empty.
     #[doc(hidden)]
-    pub fn has_fresh_chunks(&self) -> bool {
+    pub const fn has_fresh_chunks(&self) -> bool {
         !self.fresh_chunks.get().is_null()
     }
 }
