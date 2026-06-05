@@ -850,7 +850,7 @@ impl<'a> ArenaRef<'a> {
     /// Note that no chunks are actually freed, they're just put
     /// into the reuse list. To free these chunks, call
     /// [free_unused_chunks](Arena::free_unused_chunks).
-    unsafe fn checkpoint(&self) -> Checkpoint {
+    const unsafe fn checkpoint(&self) -> Checkpoint {
         Checkpoint {
             top: self.top.get(),
             header: self.header(),
