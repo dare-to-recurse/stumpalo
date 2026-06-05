@@ -26,6 +26,9 @@ use core::{
 };
 use core_alloc::alloc::{alloc, dealloc};
 
+#[cfg(feature = "allocator-api2")]
+use allocator_api2::alloc::{AllocError, Allocator};
+
 use crate::limits::SAFE_SIZE;
 
 const HEADER_SIZE: usize = mem::size_of::<ChunkHeader>();
@@ -1042,6 +1045,25 @@ impl<'a> ArenaRef<'a> {
         ptr as usize & (alignment - 1)
     }
 
+    #[cfg(feature = "allocator-api2")]
+    #[inline(always)]
+    fn allocation_offset_for_layout(top: *mut u8, layout: Layout) -> Option<usize> {
+        let top = top as usize;
+        let unpadded = top.checked_sub(layout.size())?;
+        let padding = unpadded & (layout.align() - 1);
+        let aligned = unpadded.checked_sub(padding)?;
+        Some(top - aligned)
+    }
+
+    #[cfg(feature = "allocator-api2")]
+    #[inline(always)]
+    fn need_slow_path_for_allocator_layout(layout: Layout, top: *mut u8, bottom: usize) -> bool {
+        let Some(offset) = Self::allocation_offset_for_layout(top, layout) else {
+            return true;
+        };
+        (top as usize) - offset < bottom
+    }
+
     const fn header(&self) -> *mut ChunkHeader {
         let ptr = self.bottom.get() as *mut ChunkHeader;
         unsafe { ptr.sub(1) }
@@ -1085,6 +1107,23 @@ impl<'a> ArenaRef<'a> {
             ptr::write(chunk, header);
         }
         chunk
+    }
+
+    #[cfg(feature = "allocator-api2")]
+    #[inline]
+    fn try_chunk_new(size: usize, next: *mut ChunkHeader) -> Result<*mut ChunkHeader, AllocError> {
+        let total = size.checked_add(HEADER_SIZE).ok_or(AllocError)?;
+        let layout = Layout::from_size_align(total, CHUNK_ALIGN).map_err(|_| AllocError)?;
+        let chunk = unsafe { alloc(layout) } as *mut ChunkHeader;
+        let chunk = NonNull::new(chunk).ok_or(AllocError)?.as_ptr();
+        let header = ChunkHeader {
+            next,
+            capacity: size,
+        };
+        unsafe {
+            ptr::write(chunk, header);
+        }
+        Ok(chunk)
     }
 
     // Slow path: allocate a new chunk (or reuse a fresh one) and return a
@@ -1145,6 +1184,101 @@ impl<'a> ArenaRef<'a> {
         unsafe { NonNull::new_unchecked(top) }
     }
 
+    #[cfg(feature = "allocator-api2")]
+    #[inline]
+    fn alloc_layout_fallible(&self, layout: Layout) -> Result<NonNull<[u8]>, AllocError> {
+        if layout.size() == 0 {
+            let ptr = ptr::without_provenance_mut(layout.align());
+            let ptr = unsafe { NonNull::new_unchecked(ptr) };
+            return Ok(NonNull::slice_from_raw_parts(ptr, 0));
+        }
+
+        let top = self.top.get();
+        let bottom = self.bottom.get() as usize;
+        let take_slow_path = Self::need_slow_path_for_allocator_layout(layout, top, bottom);
+
+        let ptr = if !take_slow_path {
+            let offset = Self::allocation_offset_for_layout(top, layout).ok_or(AllocError)?;
+            let ptr = unsafe { top.byte_sub(offset) };
+            self.top.set(ptr);
+            unsafe { NonNull::new_unchecked(ptr) }
+        } else {
+            cold_path();
+            self.alloc_layout_slow_fallible(layout)?
+        };
+
+        Ok(NonNull::slice_from_raw_parts(ptr, layout.size()))
+    }
+
+    #[cfg(feature = "allocator-api2")]
+    #[inline(never)]
+    fn alloc_layout_slow_fallible(&self, layout: Layout) -> Result<NonNull<u8>, AllocError> {
+        let max_padding = layout.align() - 1;
+        let min_size = layout.size().checked_add(max_padding).ok_or(AllocError)?;
+
+        // Scan the fresh-chunks list for one that's big enough for this allocation.
+        // Pop and discard undersized chunks because they cannot hold this request.
+        loop {
+            let fresh = self.fresh_chunks.get();
+            if fresh.is_null() {
+                break;
+            }
+            let capacity = unsafe { (*fresh).capacity };
+            if capacity >= min_size {
+                let next = self.header();
+                unsafe {
+                    self.fresh_chunks.set((*fresh).next);
+                    (*fresh).next = next;
+                }
+                let new_bottom = unsafe { fresh.add(1) as *mut u8 };
+                self.bottom.set(new_bottom);
+                let new_top = unsafe { new_bottom.byte_add(capacity) };
+                let offset =
+                    Self::allocation_offset_for_layout(new_top, layout).ok_or(AllocError)?;
+                let top = unsafe { new_top.byte_sub(offset) };
+                self.top.set(top);
+                return Ok(unsafe { NonNull::new_unchecked(top) });
+            }
+
+            unsafe {
+                self.fresh_chunks.set((*fresh).next);
+                let layout = Layout::from_size_align_unchecked(capacity + HEADER_SIZE, CHUNK_ALIGN);
+                dealloc(fresh as *mut u8, layout);
+            }
+        }
+
+        let next = self.header();
+        let next = if unsafe { (*next).capacity == 0 } {
+            ptr::null_mut()
+        } else {
+            next
+        };
+        let size = self.next_chunk_size().max(min_size);
+        let new_chunk = Self::try_chunk_new(size, next)?;
+        let new_bottom = unsafe { new_chunk.add(1) as *mut u8 };
+        self.bottom.set(new_bottom);
+        let new_top = unsafe { new_bottom.byte_add(size) };
+        let offset = Self::allocation_offset_for_layout(new_top, layout).ok_or(AllocError)?;
+        let top = unsafe { new_top.byte_sub(offset) };
+        self.top.set(top);
+        Ok(unsafe { NonNull::new_unchecked(top) })
+    }
+
+    #[cfg(feature = "allocator-api2")]
+    unsafe fn dealloc_layout(&self, ptr: NonNull<u8>, layout: Layout) {
+        if layout.size() == 0 || self.top.get() != ptr.as_ptr() {
+            return;
+        }
+
+        let header = self.header();
+        let capacity = unsafe { (*header).capacity };
+        let chunk_end = unsafe { self.bottom.get().byte_add(capacity) };
+        let new_top = unsafe { ptr.as_ptr().byte_add(layout.size()) };
+        if new_top <= chunk_end {
+            self.top.set(new_top);
+        }
+    }
+
     unsafe fn free_chunk_chain(mut current: *mut ChunkHeader) {
         while !current.is_null() {
             let prev = unsafe { (*current).next };
@@ -1164,6 +1298,46 @@ impl<'a> ArenaRef<'a> {
         let cap = unsafe { header.as_ref_unchecked().capacity };
         let res = (cap + HEADER_SIZE).saturating_mul(2) - HEADER_SIZE;
         res.max(INITIAL_CHUNK_CAPACITY)
+    }
+}
+
+#[cfg(feature = "allocator-api2")]
+unsafe impl Allocator for &Arena {
+    #[inline]
+    fn allocate(&self, layout: Layout) -> Result<NonNull<[u8]>, AllocError> {
+        self.as_arena_ref().alloc_layout_fallible(layout)
+    }
+
+    #[inline]
+    fn allocate_zeroed(&self, layout: Layout) -> Result<NonNull<[u8]>, AllocError> {
+        let ptr = self.allocate(layout)?;
+        unsafe { ptr.cast::<u8>().as_ptr().write_bytes(0, ptr.len()) };
+        Ok(ptr)
+    }
+
+    #[inline]
+    unsafe fn deallocate(&self, ptr: NonNull<u8>, layout: Layout) {
+        unsafe { self.as_arena_ref().dealloc_layout(ptr, layout) };
+    }
+}
+
+#[cfg(feature = "allocator-api2")]
+unsafe impl<'a> Allocator for &ArenaRef<'a> {
+    #[inline]
+    fn allocate(&self, layout: Layout) -> Result<NonNull<[u8]>, AllocError> {
+        self.alloc_layout_fallible(layout)
+    }
+
+    #[inline]
+    fn allocate_zeroed(&self, layout: Layout) -> Result<NonNull<[u8]>, AllocError> {
+        let ptr = self.allocate(layout)?;
+        unsafe { ptr.cast::<u8>().as_ptr().write_bytes(0, ptr.len()) };
+        Ok(ptr)
+    }
+
+    #[inline]
+    unsafe fn deallocate(&self, ptr: NonNull<u8>, layout: Layout) {
+        unsafe { self.dealloc_layout(ptr, layout) };
     }
 }
 

@@ -1,0 +1,36 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  allocator-api2:
+    name: allocator-api2
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Test allocator-api2
+        run: cargo test --features allocator-api2
+
+      - name: Test allocator-api2 without defaults
+        run: cargo test --no-default-features --features allocator-api2
+
+      - name: Build docs with all features
+        run: cargo doc --all-features
+
+  miri:
+    name: miri allocator-api2
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install nightly Miri
+        run: rustup toolchain install nightly --component miri
+
+      - name: Run allocator-api2 integration test under Miri
+        run: cargo +nightly miri test --features allocator-api2 --test allocator-api2-integration-test

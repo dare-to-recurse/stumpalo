@@ -12,6 +12,7 @@ categories = ["memory-management"]
 readme = "README.md"
 
 [dependencies]
+allocator-api2 = { version = "0.4", default-features = false, features = ["alloc"], optional = true }
 
 [dev-dependencies]
 bumpalo = "3"
@@ -25,6 +26,7 @@ libc = "0.2"
 readme-rustdocifier = "0.1.1"
 
 [features]
+allocator-api2 = ["dep:allocator-api2"]
 std = []
 
 [[bench]]
@@ -34,6 +36,15 @@ harness = false
 [[bench]]
 name = "stumpalo_criterion"
 harness = false
+
+[[bench]]
+name = "allocator-api2-criterion"
+harness = false
+required-features = ["allocator-api2"]
+
+[[test]]
+name = "allocator-api2-integration-test"
+required-features = ["allocator-api2"]
 
 [package.metadata.docs.rs]
 all-features = true
