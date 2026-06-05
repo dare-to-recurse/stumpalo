@@ -99,7 +99,7 @@ impl Arena {
     pub fn with_chunk(default_chunk_size: usize) -> Self {
         let header = ArenaRef::chunk_new(default_chunk_size, ptr::null_mut());
         let bottom = unsafe { header.add(1) as *mut u8 };
-        let top = unsafe { bottom.byte_add((*header).capacity) as *mut u8 };
+        let top = unsafe { bottom.byte_add((*header).capacity) };
         Self {
             top: Cell::new(top),
             bottom: Cell::new(bottom),
