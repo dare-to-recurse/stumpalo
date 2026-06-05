@@ -936,7 +936,7 @@ impl<'a> ArenaRef<'a> {
     // Doesn't write to the allocated memory
     fn alloc_slow_raw<T>(&self) -> *mut T {
         let layout = Layout::new::<T>();
-        self.alloc_layout_slow(layout).cast().as_ptr() as *mut T
+        self.alloc_layout_slow(layout).cast().as_ptr()
     }
 
     /// Detect whether to take the slow path.
