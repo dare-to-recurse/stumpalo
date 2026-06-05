@@ -1042,7 +1042,7 @@ impl<'a> ArenaRef<'a> {
         ptr as usize & (alignment - 1)
     }
 
-    fn header(&self) -> *mut ChunkHeader {
+    const fn header(&self) -> *mut ChunkHeader {
         let ptr = self.bottom.get() as *mut ChunkHeader;
         unsafe { ptr.sub(1) }
     }
