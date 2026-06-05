@@ -879,7 +879,7 @@ struct Checkpoint {
 
 impl<'a> ArenaRef<'a> {
     #[inline(never)]
-    fn count_bytes_allocated_in_chunk_seq(mut head: *mut ChunkHeader) -> usize {
+    const fn count_bytes_allocated_in_chunk_seq(mut head: *mut ChunkHeader) -> usize {
         let mut res = 0;
         while !head.is_null() {
             unsafe {
