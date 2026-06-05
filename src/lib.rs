@@ -131,7 +131,7 @@ impl Arena {
         // the first three fields (top, bottom, fresh_chunks). The arena
         // field is only accessed in ArenaRef::Drop, which does not run on
         // the returned reference.
-        unsafe { &mut *(self as *mut Arena as *mut ArenaRef<'_>) }
+        unsafe { &mut *(self as *mut Self as *mut ArenaRef<'_>) }
     }
 
     /// Allocate a `T` into the arena. Returns a mutable reference to the copy.
