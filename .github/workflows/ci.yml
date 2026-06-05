@@ -1,8 +1,11 @@
 name: CI
 
 on:
-  push:
   pull_request:
+    types: [opened, reopened, synchronize]
+    branches:
+      - dev
+      - main
 
 env:
   CARGO_TERM_COLOR: always
@@ -10,9 +13,16 @@ env:
 jobs:
   allocator-api2:
     name: allocator-api2
+    if: >-
+      github.event.pull_request.base.ref == 'dev' ||
+      (
+        github.event.pull_request.base.ref == 'main' &&
+        github.event.pull_request.head.ref == 'dev' &&
+        github.event.pull_request.head.repo.full_name == github.repository
+      )
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - name: Test allocator-api2
         run: cargo test --features allocator-api2
@@ -25,9 +35,16 @@ jobs:
 
   miri:
     name: miri allocator-api2
+    if: >-
+      github.event.pull_request.base.ref == 'dev' ||
+      (
+        github.event.pull_request.base.ref == 'main' &&
+        github.event.pull_request.head.ref == 'dev' &&
+        github.event.pull_request.head.repo.full_name == github.repository
+      )
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - name: Install nightly Miri
         run: rustup toolchain install nightly --component miri
