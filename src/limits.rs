@@ -4,7 +4,7 @@
 // Supports both 4-level (48-bit) and 5-level (57-bit) paging.
 // Use 57-bit limit (128 PiB) as the safe, universal maximum.
 #[cfg(target_arch = "x86_64")]
-pub(crate) const MAX_USABLE: usize = (1 << 57) - 1;
+pub const MAX_USABLE: usize = (1 << 57) - 1;
 
 // Supports configurations up to 52-bit virtual address space (4 PiB).
 #[cfg(target_arch = "aarch64")]
