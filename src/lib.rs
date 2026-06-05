@@ -1038,7 +1038,7 @@ impl<'a> ArenaRef<'a> {
         // 8             = 01000
         // 8 - 1         = 00111
         // ptr & (8 - 1) = 00010
-        return ptr as usize & (alignment - 1);
+        ptr as usize & (alignment - 1)
     }
 
     fn header(&self) -> *mut ChunkHeader {
