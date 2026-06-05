@@ -289,7 +289,7 @@ impl Arena {
         self.as_arena_ref().has_fresh_chunks()
     }
 
-    fn header(&self) -> *mut ChunkHeader {
+    const fn header(&self) -> *mut ChunkHeader {
         let ptr = self.bottom.get() as *mut ChunkHeader;
         unsafe { ptr.sub(1) }
     }
