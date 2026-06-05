@@ -74,7 +74,7 @@ pub struct Arena {
 
 impl Arena {
     /// Create an empty arena.  No chunk is allocated until the first `alloc`.
-    pub fn new() -> Self {
+    pub const fn new() -> Self {
         let header = (&FIRST_HEADER) as *const ChunkHeader as *mut ChunkHeader;
         let bottom = unsafe { header.add(1) as *mut u8 };
         Self {
