@@ -285,7 +285,7 @@ impl Arena {
     }
 
     /// Returns whether the arena has any fresh chunks allocated.
-    pub fn has_fresh_chunks(&self) -> bool {
+    pub const fn has_fresh_chunks(&self) -> bool {
         self.as_arena_ref().has_fresh_chunks()
     }
 
