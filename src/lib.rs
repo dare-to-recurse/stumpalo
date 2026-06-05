@@ -43,7 +43,7 @@ struct ChunkHeader {
     // When this chunk is in use, this points to the previously
     // used chunk.
     // When this chunk is free, this points to the next free chunk.
-    next: *mut ChunkHeader,
+    next: *mut Self,
     capacity: usize,
 }
 
